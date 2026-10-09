@@ -415,9 +415,10 @@ file a register-map issue.
 
 Local Modbus maps the **SG-RS / SG-RT** single- and three-phase string inverters and
 the **SH-RS / SH-RT** hybrid families. Family is auto-detected from the device-type
-register (5000) or the configured model string. Standalone SBR battery and dedicated
-meter maps aren't wired yet ([#219](https://github.com/KRoperUK/sungrow-hass/issues/219))
-— use the **cloud** entry for those metrics.
+register (5000) or the configured model string. Dedicated meter maps aren't wired yet
+([#219](https://github.com/KRoperUK/sungrow-hass/issues/219)) — use the **cloud** entry
+for those metrics. An SBR/SBH battery can be read locally as an experimental, opt-in
+extra; see [SBR / SBH battery pack](local-modbus.md#sbr-sbh-battery-pack-experimental).
 
 If a model in a supported family isn't detected, the diagnostics dump for the local
 entry includes the raw `device_type_code` and the resolved family; that's the fastest

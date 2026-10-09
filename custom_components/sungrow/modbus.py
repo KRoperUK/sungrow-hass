@@ -26,6 +26,8 @@ from .modbus_registers import (
     DAILY_YIELD_DIAG_COUNT,
     DAILY_YIELD_DIAG_START,
     REGISTER_MAPS,
+    SBR_BATTERY_INPUT_POINTS,
+    SBR_BATTERY_POINT_NAMES,
     ModbusPoint,
     block_partitions,
     daily_yield_diagnostic_dump,
@@ -227,6 +229,48 @@ class SungrowModbusClient:
                     self.host,
                 )
         return out
+
+    async def async_read_sbr_battery(self, unit: int) -> dict[str, dict[str, Any]]:
+        """Read the SBR/SBH battery pack at its own Modbus slave id (#334).
+
+        The battery answers on a different ``device_id`` than the inverter (``unit``,
+        conventionally 200), proxied by the WiNet-S over the same TCP connection. Reads
+        :data:`SBR_BATTERY_INPUT_POINTS` under the shared lock so it serialises with the
+        inverter poll on the single socket.
+
+        Best-effort: whether the dongle proxies the second slave at all is firmware
+        dependent, so an unsupported / illegal-address block is skipped and an empty
+        dict is returned rather than failing — the battery simply produces no entities
+        on hardware that does not expose it. Returns ``{code: {code, value, unit,
+        source}}`` keyed by the ``sbr_*`` codes.
+        """
+        out: dict[str, dict[str, Any]] = {}
+        async with self._lock:
+            for start, count in block_partitions(SBR_BATTERY_INPUT_POINTS):
+                reader = self._sbr_block_reader(start, count, unit)
+                try:
+                    registers = await self._transact_read("input", start, count, reader)
+                except SungrowModbusError as err:
+                    if _is_unsupported_address(err):
+                        _LOGGER.debug(
+                            "SBR battery block at %s (count %s) unsupported on unit %s: %s", start, count, unit, err
+                        )
+                        continue
+                    raise
+                out.update(decode_registers(SBR_BATTERY_INPUT_POINTS, start, registers))
+        for code, point in out.items():
+            name = SBR_BATTERY_POINT_NAMES.get(code)
+            if name:
+                point["name"] = name
+        return out
+
+    def _sbr_block_reader(self, address: int, count: int, unit: int) -> Callable[[], Awaitable[Any]]:
+        """Return a zero-arg reader for one SBR input block at ``unit`` (#334).
+
+        Binds ``address``/``count``/``unit`` as default-free closure state so the lambda's
+        type is inferable and no loop variable is captured late.
+        """
+        return lambda: self._client.read_input_registers(address, count=count, device_id=unit)
 
     async def async_read_daily_yield_diagnostic(self) -> dict[str, Any]:
         """Read the wire-register window around the daily_yield register and return a #223 diagnostic.

@@ -193,7 +193,12 @@ def _build_sensors(coordinator: SungrowPlantCoordinator, console_url: str) -> li
     # when it carries the same reading as the plant point — on cloud_user both
     # levels share the bare numeric-ID code space, so a code match alone would
     # drop genuinely different per-device copies (#554).
-    if coordinator.enable_device_sensors and coordinator.device_data:
+    # The SBR/SBH battery (#334) is a per-device feed too, opted in via its own slave id
+    # rather than ``enable_device_sensors`` (which is a cloud-transport concern), so build
+    # per-device sensors when either is set and there is device data to surface.
+    sbr_unit = getattr(coordinator, "sbr_unit", 0)
+    sbr_enabled = isinstance(sbr_unit, int) and sbr_unit > 0
+    if (coordinator.enable_device_sensors or sbr_enabled) and coordinator.device_data:
         devices_by_uuid = {str(d["uuid"]): d for d in coordinator.devices if d.get("uuid")}
         for uuid, points in coordinator.device_data.items():
             device = devices_by_uuid.get(uuid, {"uuid": uuid})

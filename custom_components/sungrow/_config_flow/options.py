@@ -24,6 +24,7 @@ from ..const import (
     CONF_MODBUS_DEBUG_DAILY_YIELD,
     CONF_MODBUS_HOST,
     CONF_MODBUS_PORT,
+    CONF_MODBUS_SBR_UNIT,
     CONF_MODBUS_UNIT,
     CONF_SCAN_INTERVAL,
     CONF_SCHEDULE_WINDOWS,
@@ -171,6 +172,8 @@ class SungrowOptionsFlow(config_entries.OptionsFlowWithReload):
             options: dict[str, Any] = {
                 CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
                 CONF_MODBUS_DEBUG_DAILY_YIELD: bool(user_input.get(CONF_MODBUS_DEBUG_DAILY_YIELD, False)),
+                # 0 disables the SBR battery read; any other value is its Modbus slave id.
+                CONF_MODBUS_SBR_UNIT: int(user_input.get(CONF_MODBUS_SBR_UNIT, 0) or 0),
             }
             port = int(user_input.get(CONF_MODBUS_PORT, data_port))
             if port != data_port:
@@ -185,6 +188,7 @@ class SungrowOptionsFlow(config_entries.OptionsFlowWithReload):
         current_unit = int(self.config_entry.options.get(CONF_MODBUS_UNIT, DEFAULT_MODBUS_UNIT))
         current_debug_daily = bool(self.config_entry.options.get(CONF_MODBUS_DEBUG_DAILY_YIELD, False))
         current_port = resolve_modbus_port(self.config_entry.options, self.config_entry.data)
+        current_sbr_unit = int(self.config_entry.options.get(CONF_MODBUS_SBR_UNIT, 0) or 0)
         return self.async_show_form(
             step_id="modbus_options",
             data_schema=vol.Schema(
@@ -196,6 +200,10 @@ class SungrowOptionsFlow(config_entries.OptionsFlowWithReload):
                     vol.Optional(CONF_MODBUS_PORT, default=current_port): MODBUS_PORT_VALIDATOR,
                     vol.Optional(CONF_MODBUS_UNIT, default=current_unit): MODBUS_UNIT_VALIDATOR,
                     vol.Optional(CONF_MODBUS_DEBUG_DAILY_YIELD, default=current_debug_daily): bool,
+                    # SBR/SBH battery slave id (#334); 0 = off. 0–247 is the Modbus range.
+                    vol.Optional(CONF_MODBUS_SBR_UNIT, default=current_sbr_unit): vol.All(
+                        vol.Coerce(int), vol.Range(min=0, max=247)
+                    ),
                 }
             ),
         )

@@ -190,11 +190,13 @@
           "scan_interval": "Cyfwng holi (eiliadau)",
           "modbus_port": "Porth Modbus TCP",
           "modbus_unit": "ID uned / caethwas Modbus",
-          "modbus_debug_daily_yield": "Datgelu dump cofrestr daily_yield Modbus crai ar y synhwyrydd (debug yn unig)"
+          "modbus_debug_daily_yield": "Datgelu dump cofrestr daily_yield Modbus crai ar y synhwyrydd (debug yn unig)",
+          "modbus_sbr_unit": "ID caethwas batri SBR/SBH (0 = i ffwrdd)"
         },
         "data_description": {
           "modbus_port": "Gadewch ar 502 ar gyfer dyngl WiNet-S neu borth LAN y gwrthdröydd. Defnyddiwch borth arall dim ond wrth gysylltu drwy ddirprwy Modbus (er enghraifft modbusproxy evcc).",
-          "modbus_unit": "Gadewch ar 1 oni bai fod eich dyngl yn ateb ar ID uned arall yn unig (mae rhai donglau WiNet-S yn ateb ar 2 yn unig). Ystod 1-247."
+          "modbus_unit": "Gadewch ar 1 oni bai fod eich dyngl yn ateb ar ID uned arall yn unig (mae rhai donglau WiNet-S yn ateb ar 2 yn unig). Ystod 1-247.",
+          "modbus_sbr_unit": "Arbrofol. Yn darllen batri SBR/SBH fel dyfais ar wahân. Fel arfer ID caethwas y batri yw 200, ond nid yw wedi'i wirio a yw eich WiNet-S yn ei drosglwyddo. Gadewch ar 0 os nad ydych am roi cynnig arni. Ystod 0-247."
         }
       }
     }
