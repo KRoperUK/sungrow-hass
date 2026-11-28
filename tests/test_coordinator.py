@@ -2254,6 +2254,58 @@ async def test_user_update_partial_embedded_completed_by_realtime_backfill(hass:
     assert points["58601"]["value"] == "380.1"
 
 
+async def test_user_update_realtime_backfill_gets_catalog_units(hass: HomeAssistant):
+    """Unit-less backfilled points take the documented base unit, so Wh scales to kWh (#588).
+
+    Reporter's SG3KTL-D overnight: the list's embedded "Yield today" is ``--`` (inverter
+    asleep), so the realtime backfill supplies it, and that response carried no
+    ``point_dict`` units — Total Yield arrived as 35255000 with no unit while the plant
+    reported 35255 kWh, and Yield Today flipped from kWh to unit-less.
+    """
+    from custom_components.sungrow.const import CONF_ENABLE_DEVICE_SENSORS
+
+    device = {
+        "uuid": "dev-inv-1",
+        "ps_key": "KEY-INV-1",
+        "device_type": 1,
+        "device_model_code": "SG3KTL-D",
+        "point_data": [
+            {"point_id": 1, "point_name": "Yield today", "unit": "", "value": "--", "raw_value": "5000.0"},
+            {"point_id": 24, "point_name": "Total active power", "unit": "W", "value": "417"},
+        ],
+    }
+    client = MagicMock()
+    client.async_get_plant_detail = AsyncMock(return_value={"curr_power": {"value": "1", "unit": "W"}})
+    client.async_get_devices = AsyncMock(return_value=[device])
+    client.async_get_device_realtime = AsyncMock(
+        return_value={
+            "dev-inv-1": {
+                "1": {"id": "1", "value": 5000.0, "unit": None, "name": None},
+                "2": {"id": "2", "value": 35255000.0, "unit": None, "name": None},
+                "5": {"id": "5", "value": 234.8, "unit": None, "name": None},
+                "24": {"id": "24", "value": 400.0, "unit": None, "name": None},
+                "304": {"id": "304", "value": 0.0, "unit": None, "name": None},
+            }
+        }
+    )
+    client.async_query_faults = AsyncMock(return_value=[])
+    client.async_get_fault_count = AsyncMock(return_value={})
+    client.async_get_charging_piles = AsyncMock(return_value=[])
+    entry = _make_entry(options={CONF_ENABLE_DEVICE_SENSORS: True})
+    coordinator = SungrowPlantCoordinator(hass, entry, None, "12345", "Test Plant", user_auth=client)
+
+    await coordinator._async_update_data()
+
+    points = coordinator.device_data["dev-inv-1"]
+    assert (points["2"]["value"], points["2"]["unit"]) == (35255.0, "kWh")
+    assert (points["1"]["value"], points["1"]["unit"]) == (5.0, "kWh")
+    assert points["5"]["unit"] == "V"
+    # Embedded reading still wins on conflict, with its own unit.
+    assert (points["24"]["value"], points["24"]["unit"]) == ("417", "W")
+    # No catalog row: left unit-less rather than guessed.
+    assert not points["304"]["unit"]
+
+
 async def test_user_update_realtime_backfill_failure_is_non_fatal(hass: HomeAssistant):
     """A failed realtime backfill leaves the poll (and plant points) intact (#405)."""
     from custom_components.sungrow.const import CONF_ENABLE_DEVICE_SENSORS

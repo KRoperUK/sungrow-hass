@@ -494,6 +494,28 @@ def _build_catalog() -> dict[str, PointInfo]:
 
 POINT_CATALOG: dict[str, PointInfo] = _build_catalog()
 
+# Documented base unit per point ID (e.g. inverter 1/2 "Yield Today"/"Total Yield" -> Wh).
+_CATALOG_UNITS: dict[str, str] = {point_id: unit for point_id, _name, unit in RAW_POINTS if unit.strip()}
+
+
+def fill_catalog_units(points: dict[str, Any]) -> dict[str, Any]:
+    """Give unit-less points their documented catalog base unit (#588).
+
+    The app's per-device realtime call can come back without the ``point_dict`` that
+    carries units, leaving raw base-unit values (Total Yield 35255000 for 35255 kWh) with
+    no unit. That breaks Wh->kWh normalisation and, when it alternates with the device
+    list's kWh reading, flips the entity's unit and trips Home Assistant's statistics
+    Repair. A point that already has a unit, or has no catalog row, is left alone.
+    """
+    out: dict[str, Any] = {}
+    for code, point in points.items():
+        if isinstance(point, dict) and not point.get("unit"):
+            unit = _CATALOG_UNITS.get(str(point.get("id", code)))
+            if unit:
+                point = {**point, "unit": unit}
+        out[code] = point
+    return out
+
 
 def resolve_name(point_id: str, code: str, api_name: str | None) -> str:
     """Resolve the display name for a point.
