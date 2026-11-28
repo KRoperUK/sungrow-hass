@@ -221,6 +221,23 @@ The last good value is kept in memory, so the first reading after a Home Assista
 is accepted as-is. If the server happens to be mid-dip at that moment, the warning can
 appear once.
 
+### "The unit of … has changed" on a per-device sensor (user-account transport)
+
+On the **Cloud (user account)** transport, per-device readings come from the device list,
+completed by a per-device realtime call. That realtime call can return values with no unit,
+in the point's documented base unit (e.g. inverter **Total Yield** `35255000` for 35255 kWh).
+Overnight, when an inverter is asleep and the device list shows `--`, the sensor used to
+switch to that unit-less value, so Home Assistant raised a statistics Repair (unit `kWh` →
+none) and the lifetime yield read 1000× too high.
+
+Unit-less backfilled points now take the documented catalog unit (`Wh` → shown as `kWh`),
+so the unit stays put ([#588](https://github.com/KRoperUK/sungrow-hass/issues/588)). After
+updating, the Repair can appear once more as the unit returns to `kWh`. A sensor that has
+only ever recorded without a unit (such as Total Yield) has Wh-scale history. Relabelling
+that history as `kWh` keeps it 1000× too high, so deleting the old statistics is the
+cleaner choice.
+If you never resolved the earlier Repair, it clears itself once the unit is back.
+
 ---
 
 ## A device (EV charger, meter, etc.) isn't showing up

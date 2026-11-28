@@ -56,6 +56,7 @@ from .const import (
 from .counter_hold import LifetimeCounterHold
 from .energy_units import normalize_energy_units, normalize_power_units, tag_source
 from .helpers import resolve_modbus_port
+from .measure_points import fill_catalog_units
 from .modbus import SungrowModbusError
 from .modbus_registers import needs_derived_daily_yield
 from .model_capabilities import mppt_points_for_model, resolve_capabilities
@@ -749,7 +750,8 @@ class SungrowPlantCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for uuid in ps_key_by_uuid:
             points = realtime.get(uuid)
             if isinstance(points, dict) and points:
-                merged = dict(points)
+                # This endpoint may omit units; values are in the documented base unit (#588).
+                merged = fill_catalog_units(points)
                 merged.update(mapped.get(uuid, {}))
                 mapped[uuid] = merged
 
