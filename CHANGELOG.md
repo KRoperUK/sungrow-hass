@@ -34,6 +34,14 @@
 * match the typed token-refresh error instead of a bare KeyError ([#91](https://github.com/KRoperUK/sungrow-hass/issues/91)) ([8ea3c48](https://github.com/KRoperUK/sungrow-hass/commit/8ea3c4813321a56c58a69c47cc79814db66e908f)), closes [#82](https://github.com/KRoperUK/sungrow-hass/issues/82) [KRoperUK/pysolarcloud#1](https://github.com/KRoperUK/pysolarcloud/issues/1)
 * require pysolarcloud 0.6.0 and drop KeyError refresh fallback ([#92](https://github.com/KRoperUK/sungrow-hass/issues/92)) ([ca83f4b](https://github.com/KRoperUK/sungrow-hass/commit/ca83f4b00ee1d4e7cff792194a1104857a0b5ffc))
 
+## [6.8.2](https://github.com/KRoperUK/sungrow-hass/compare/v6.8.1...v6.8.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **cloud_user:** give unit-less device realtime points their catalog unit ([c1dcb1f](https://github.com/KRoperUK/sungrow-hass/commit/c1dcb1f7ec0d99b97f4e0d4a298982c33ff344f5))
+* **cloud_user:** give unit-less device realtime points their catalog unit ([e6b574f](https://github.com/KRoperUK/sungrow-hass/commit/e6b574f25a1eccb4b50b6dd6cf85ed6c90ab24f5))
+
 ## [6.8.1](https://github.com/KRoperUK/sungrow-hass/compare/v6.8.0...v6.8.1) (2026-11-23)
 
 
