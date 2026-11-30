@@ -151,7 +151,7 @@ jobs:
           category: integration
 
       - name: Hassfest validation
-        uses: home-assistant/actions/hassfest@86d4564712fa02543c808e3a693dd04f9d3f8361 # master
+        uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
 
   # Syntax-check the release / dev-build shell helpers. These scripts drive tag
   # computation, dev-version commits and HACS packaging, so a syntax error there can
