@@ -59,11 +59,13 @@
         "data": {
           "modbus_host": "IP / nom d'hôte du WiNet-S",
           "modbus_port": "Port Modbus TCP",
+          "modbus_unit": "ID d'unité / esclave Modbus",
           "serial": "Numéro de série de l'onduleur",
           "model": "Modèle de l'onduleur"
         },
         "data_description": {
-          "modbus_port": "Laissez 502 pour un dongle WiNet-S ou le port LAN de l'onduleur. N'utilisez un autre port que si vous passez par un proxy Modbus (par exemple le modbusproxy d'evcc)."
+          "modbus_port": "Laissez 502 pour un dongle WiNet-S ou le port LAN de l'onduleur. N'utilisez un autre port que si vous passez par un proxy Modbus (par exemple le modbusproxy d'evcc).",
+          "modbus_unit": "Laissez 1 sauf si votre dongle ne répond que sur un autre ID d'unité (certains dongles WiNet-S ne répondent que sur 2). Plage 1-247."
         }
       },
       "cloud_user": {
@@ -187,10 +189,12 @@
         "data": {
           "scan_interval": "Intervalle d'interrogation (secondes)",
           "modbus_port": "Port Modbus TCP",
+          "modbus_unit": "ID d'unité / esclave Modbus",
           "modbus_debug_daily_yield": "Exposer le dump brut du registre daily_yield Modbus sur le capteur (débogage uniquement)"
         },
         "data_description": {
-          "modbus_port": "Laissez 502 pour un dongle WiNet-S ou le port LAN de l'onduleur. N'utilisez un autre port que si vous passez par un proxy Modbus (par exemple le modbusproxy d'evcc)."
+          "modbus_port": "Laissez 502 pour un dongle WiNet-S ou le port LAN de l'onduleur. N'utilisez un autre port que si vous passez par un proxy Modbus (par exemple le modbusproxy d'evcc).",
+          "modbus_unit": "Laissez 1 sauf si votre dongle ne répond que sur un autre ID d'unité (certains dongles WiNet-S ne répondent que sur 2). Plage 1-247."
         }
       }
     }

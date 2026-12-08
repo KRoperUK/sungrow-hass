@@ -29,6 +29,7 @@ from custom_components.sungrow.const import (
     CONF_MODBUS_ENCRYPTED,
     CONF_MODBUS_HOST,
     CONF_MODBUS_PORT,
+    CONF_MODBUS_UNIT,
     CONF_MODEL,
     CONF_PLANT_IDS,
     CONF_REDIRECT_URI,
@@ -1301,7 +1302,7 @@ async def test_options_flow_modbus_only_hides_cloud_settings(hass: HomeAssistant
         from custom_components.sungrow.const import CONF_MODBUS_DEBUG_DAILY_YIELD
 
         keys = {str(m.schema) for m in result["data_schema"].schema}
-        assert keys == {CONF_SCAN_INTERVAL, CONF_MODBUS_PORT, CONF_MODBUS_DEBUG_DAILY_YIELD}
+        assert keys == {CONF_SCAN_INTERVAL, CONF_MODBUS_PORT, CONF_MODBUS_UNIT, CONF_MODBUS_DEBUG_DAILY_YIELD}
 
         result2 = await hass.config_entries.options.async_configure(
             result["flow_id"],

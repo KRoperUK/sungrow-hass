@@ -59,11 +59,13 @@
         "data": {
           "modbus_host": "WiNet-S IP / Hostname",
           "modbus_port": "Modbus-TCP-Port",
+          "modbus_unit": "Modbus-Unit-/Slave-ID",
           "serial": "Seriennummer des Wechselrichters",
           "model": "Wechselrichtermodell"
         },
         "data_description": {
-          "modbus_port": "Für einen WiNet-S-Dongle oder den LAN-Port des Wechselrichters bei 502 belassen. Einen anderen Port nur verwenden, wenn die Verbindung über einen Modbus-Proxy läuft (z. B. den modbusproxy von evcc)."
+          "modbus_port": "Für einen WiNet-S-Dongle oder den LAN-Port des Wechselrichters bei 502 belassen. Einen anderen Port nur verwenden, wenn die Verbindung über einen Modbus-Proxy läuft (z. B. den modbusproxy von evcc).",
+          "modbus_unit": "Bei 1 belassen, es sei denn, der Dongle antwortet nur auf eine andere Unit-ID (manche WiNet-S-Dongles antworten nur auf 2). Bereich 1-247."
         }
       },
       "cloud_user": {
@@ -187,10 +189,12 @@
         "data": {
           "scan_interval": "Abfrageintervall (Sekunden)",
           "modbus_port": "Modbus-TCP-Port",
+          "modbus_unit": "Modbus-Unit-/Slave-ID",
           "modbus_debug_daily_yield": "Rohdaten-Dump des Modbus-daily_yield-Registers auf dem Sensor anzeigen (nur Debug)"
         },
         "data_description": {
-          "modbus_port": "Für einen WiNet-S-Dongle oder den LAN-Port des Wechselrichters bei 502 belassen. Einen anderen Port nur verwenden, wenn die Verbindung über einen Modbus-Proxy läuft (z. B. den modbusproxy von evcc)."
+          "modbus_port": "Für einen WiNet-S-Dongle oder den LAN-Port des Wechselrichters bei 502 belassen. Einen anderen Port nur verwenden, wenn die Verbindung über einen Modbus-Proxy läuft (z. B. den modbusproxy von evcc).",
+          "modbus_unit": "Bei 1 belassen, es sei denn, der Dongle antwortet nur auf eine andere Unit-ID (manche WiNet-S-Dongles antworten nur auf 2). Bereich 1-247."
         }
       }
     }

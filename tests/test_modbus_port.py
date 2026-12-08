@@ -29,6 +29,7 @@ from custom_components.sungrow.const import (
     CONF_MODBUS_ENCRYPTED,
     CONF_MODBUS_HOST,
     CONF_MODBUS_PORT,
+    CONF_MODBUS_UNIT,
     CONF_MODEL,
     CONF_SCAN_INTERVAL,
     CONF_SERIAL,
@@ -554,6 +555,59 @@ async def test_options_rejects_invalid_port(hass: HomeAssistant):
         await hass.config_entries.options.async_configure(
             result["flow_id"], user_input={CONF_SCAN_INTERVAL: 30, CONF_MODBUS_PORT: 65536}
         )
+
+
+async def test_options_stores_modbus_unit(hass: HomeAssistant):
+    """The unit is stored as an option so it survives updates (#591)."""
+    entry = _local_entry(hass)
+    done = await _options(hass, entry, {CONF_SCAN_INTERVAL: 30, CONF_MODBUS_UNIT: 2})
+    assert done["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_MODBUS_UNIT] == 2
+
+
+async def test_options_shows_stored_modbus_unit(hass: HomeAssistant):
+    """The options form pre-fills the stored unit."""
+    entry = _local_entry(hass, options={CONF_MODBUS_UNIT: 2})
+    assert _schema_defaults(await _options(hass, entry))[CONF_MODBUS_UNIT] == 2
+
+
+async def test_options_default_modbus_unit_is_not_stored(hass: HomeAssistant):
+    """Going back to the default unit drops the override rather than storing 1."""
+    entry = _local_entry(hass, options={CONF_MODBUS_UNIT: 2})
+    await _options(hass, entry, {CONF_SCAN_INTERVAL: 30, CONF_MODBUS_UNIT: 1})
+    assert CONF_MODBUS_UNIT not in entry.options
+
+
+@pytest.mark.parametrize("unit", [0, 248])
+async def test_options_rejects_invalid_modbus_unit(hass: HomeAssistant, unit: int):
+    """The unit must be a valid Modbus unicast address (1-247)."""
+    entry = _local_entry(hass)
+    result = await _options(hass, entry)
+    with pytest.raises(data_entry_flow.InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={CONF_SCAN_INTERVAL: 30, CONF_MODBUS_UNIT: unit}
+        )
+
+
+async def test_local_setup_form_stores_modbus_unit(hass: HomeAssistant):
+    """The manual fallback form can set the unit at creation (#591)."""
+    flow_id = await _manual_ip_flow(hass)
+    with patch(_PROBE, return_value=True), patch(_IDENTIFY, return_value=((None, None), False)):
+        setup = await hass.config_entries.flow.async_configure(
+            flow_id, user_input={CONF_MODBUS_HOST: "10.0.0.20", CONF_MODBUS_PORT: 502}
+        )
+    assert _schema_defaults(setup)[CONF_MODBUS_UNIT] == 1
+    with patch(_PROBE, return_value=True), patch("custom_components.sungrow.async_setup_entry", return_value=True):
+        created = await hass.config_entries.flow.async_configure(
+            flow_id,
+            user_input={
+                CONF_MODBUS_HOST: "10.0.0.20",
+                CONF_SERIAL: "SN591",
+                CONF_MODEL: "SH10T",
+                CONF_MODBUS_UNIT: 2,
+            },
+        )
+    assert created["options"][CONF_MODBUS_UNIT] == 2
 
 
 # ---------------------------------------------------------------------------

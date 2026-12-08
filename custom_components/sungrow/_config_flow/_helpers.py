@@ -41,6 +41,10 @@ DISCOVERY_BROWSE_TIMEOUT = 3.0
 # evcc's ``modbusproxy``) multiplexing several clients onto the dongle's single session.
 MODBUS_PORT_VALIDATOR = vol.All(vol.Coerce(int), vol.Range(min=1, max=65535))
 
+# Modbus unit / slave ID (#591). Valid unicast addresses are 1-247; some WiNet-S dongles
+# only answer on unit 2.
+MODBUS_UNIT_VALIDATOR = vol.All(vol.Coerce(int), vol.Range(min=1, max=247))
+
 # Per-attempt timeout for the local-Modbus transport probe (#574). The wizard tries a
 # plain read first and an AES read second, so a dongle that ignores plain frames costs
 # this once rather than a full poll timeout. Comfortably longer than a healthy dongle's
