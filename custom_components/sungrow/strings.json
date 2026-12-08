@@ -59,11 +59,13 @@
         "data": {
           "modbus_host": "WiNet-S IP / hostname",
           "modbus_port": "Modbus TCP port",
+          "modbus_unit": "Modbus unit / slave ID",
           "serial": "Inverter serial number",
           "model": "Inverter model"
         },
         "data_description": {
-          "modbus_port": "Leave at 502 for a WiNet-S dongle or the inverter's LAN port. Use another port only when connecting through a Modbus proxy (for example evcc's modbusproxy)."
+          "modbus_port": "Leave at 502 for a WiNet-S dongle or the inverter's LAN port. Use another port only when connecting through a Modbus proxy (for example evcc's modbusproxy).",
+          "modbus_unit": "Leave at 1 unless your dongle only answers on another unit ID (some WiNet-S dongles answer only on 2). Range 1-247."
         }
       },
       "cloud_user": {
@@ -187,10 +189,12 @@
         "data": {
           "scan_interval": "Polling interval (seconds)",
           "modbus_port": "Modbus TCP port",
+          "modbus_unit": "Modbus unit / slave ID",
           "modbus_debug_daily_yield": "Expose raw Modbus daily_yield register dump on the sensor (debug only)"
         },
         "data_description": {
-          "modbus_port": "Leave at 502 for a WiNet-S dongle or the inverter's LAN port. Use another port only when connecting through a Modbus proxy (for example evcc's modbusproxy)."
+          "modbus_port": "Leave at 502 for a WiNet-S dongle or the inverter's LAN port. Use another port only when connecting through a Modbus proxy (for example evcc's modbusproxy).",
+          "modbus_unit": "Leave at 1 unless your dongle only answers on another unit ID (some WiNet-S dongles answer only on 2). Range 1-247."
         }
       }
     }

@@ -24,17 +24,19 @@ from ..const import (
     CONF_MODBUS_DEBUG_DAILY_YIELD,
     CONF_MODBUS_HOST,
     CONF_MODBUS_PORT,
+    CONF_MODBUS_UNIT,
     CONF_SCAN_INTERVAL,
     CONF_SCHEDULE_WINDOWS,
     CONF_TRANSPORT,
     DEFAULT_MODBUS_SCAN_INTERVAL,
+    DEFAULT_MODBUS_UNIT,
     DEFAULT_SCAN_INTERVAL,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
     TRANSPORT_MODBUS_ONLY,
 )
 from ..helpers import resolve_modbus_port
-from ._helpers import MODBUS_PORT_VALIDATOR, _parse_extra_measure_points
+from ._helpers import MODBUS_PORT_VALIDATOR, MODBUS_UNIT_VALIDATOR, _parse_extra_measure_points
 
 # Schedule slots exposed in the options-flow UI (#359/#433). The engine reads an
 # arbitrary list from ``CONF_SCHEDULE_WINDOWS`` and always has, so the only thing that
@@ -173,8 +175,14 @@ class SungrowOptionsFlow(config_entries.OptionsFlowWithReload):
             port = int(user_input.get(CONF_MODBUS_PORT, data_port))
             if port != data_port:
                 options[CONF_MODBUS_PORT] = port
+            # The coordinator reads the unit from options only; store it only when it
+            # differs from the default so a plain entry stays unchanged (#591).
+            unit = int(user_input.get(CONF_MODBUS_UNIT, DEFAULT_MODBUS_UNIT))
+            if unit != DEFAULT_MODBUS_UNIT:
+                options[CONF_MODBUS_UNIT] = unit
             return self.async_create_entry(title="", data=options)
         current_interval = self.config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_MODBUS_SCAN_INTERVAL)
+        current_unit = int(self.config_entry.options.get(CONF_MODBUS_UNIT, DEFAULT_MODBUS_UNIT))
         current_debug_daily = bool(self.config_entry.options.get(CONF_MODBUS_DEBUG_DAILY_YIELD, False))
         current_port = resolve_modbus_port(self.config_entry.options, self.config_entry.data)
         return self.async_show_form(
@@ -186,6 +194,7 @@ class SungrowOptionsFlow(config_entries.OptionsFlowWithReload):
                         vol.Range(min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL),
                     ),
                     vol.Optional(CONF_MODBUS_PORT, default=current_port): MODBUS_PORT_VALIDATOR,
+                    vol.Optional(CONF_MODBUS_UNIT, default=current_unit): MODBUS_UNIT_VALIDATOR,
                     vol.Optional(CONF_MODBUS_DEBUG_DAILY_YIELD, default=current_debug_daily): bool,
                 }
             ),

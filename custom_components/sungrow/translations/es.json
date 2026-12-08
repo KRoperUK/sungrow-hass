@@ -59,11 +59,13 @@
         "data": {
           "modbus_host": "IP / nombre de host del WiNet-S",
           "modbus_port": "Puerto Modbus TCP",
+          "modbus_unit": "ID de unidad / esclavo Modbus",
           "serial": "Número de serie del inversor",
           "model": "Modelo del inversor"
         },
         "data_description": {
-          "modbus_port": "Déjelo en 502 para un dongle WiNet-S o el puerto LAN del inversor. Use otro puerto solo si se conecta a través de un proxy Modbus (por ejemplo, el modbusproxy de evcc)."
+          "modbus_port": "Déjelo en 502 para un dongle WiNet-S o el puerto LAN del inversor. Use otro puerto solo si se conecta a través de un proxy Modbus (por ejemplo, el modbusproxy de evcc).",
+          "modbus_unit": "Déjelo en 1 salvo que su dongle solo responda a otro ID de unidad (algunos dongles WiNet-S solo responden al 2). Rango 1-247."
         }
       },
       "cloud_user": {
@@ -187,10 +189,12 @@
         "data": {
           "scan_interval": "Intervalo de sondeo (segundos)",
           "modbus_port": "Puerto Modbus TCP",
+          "modbus_unit": "ID de unidad / esclavo Modbus",
           "modbus_debug_daily_yield": "Exponer el volcado crudo del registro daily_yield de Modbus en el sensor (solo depuración)"
         },
         "data_description": {
-          "modbus_port": "Déjelo en 502 para un dongle WiNet-S o el puerto LAN del inversor. Use otro puerto solo si se conecta a través de un proxy Modbus (por ejemplo, el modbusproxy de evcc)."
+          "modbus_port": "Déjelo en 502 para un dongle WiNet-S o el puerto LAN del inversor. Use otro puerto solo si se conecta a través de un proxy Modbus (por ejemplo, el modbusproxy de evcc).",
+          "modbus_unit": "Déjelo en 1 salvo que su dongle solo responda a otro ID de unidad (algunos dongles WiNet-S solo responden al 2). Rango 1-247."
         }
       }
     }

@@ -41,18 +41,21 @@ from ..const import (
     CONF_MODBUS_ENCRYPTED,
     CONF_MODBUS_HOST,
     CONF_MODBUS_PORT,
+    CONF_MODBUS_UNIT,
     CONF_MODEL,
     CONF_SCAN_INTERVAL,
     CONF_SERIAL,
     CONF_TRANSPORT,
     DEFAULT_MODBUS_PORT,
     DEFAULT_MODBUS_SCAN_INTERVAL,
+    DEFAULT_MODBUS_UNIT,
     TRANSPORT_MODBUS_ONLY,
 )
 from ..helpers import resolve_modbus_port
 from ._base import _SungrowFlowBase
 from ._helpers import (
     MODBUS_PORT_VALIDATOR,
+    MODBUS_UNIT_VALIDATOR,
     WinetDongle,
     async_discover_winet_dongles,
     async_probe_modbus,
@@ -290,12 +293,16 @@ class ModbusOnlyMixin(_SungrowFlowBase):
             serial = (user_input.get(CONF_SERIAL) or "").strip()
             model = (user_input.get(CONF_MODEL) or "Inverter").strip()
             port = int(user_input.get(CONF_MODBUS_PORT, DEFAULT_MODBUS_PORT))
+            unit = int(user_input.get(CONF_MODBUS_UNIT, DEFAULT_MODBUS_UNIT))
 
             from ..helpers import async_test_modbus_host
 
             if await async_test_modbus_host(host, port):
                 await self.async_set_unique_id(f"modbus_{serial}")
                 self._abort_if_unique_id_configured(updates=_pinned_host_data(host, port))
+                options: dict[str, Any] = {CONF_SCAN_INTERVAL: DEFAULT_MODBUS_SCAN_INTERVAL}
+                if unit != DEFAULT_MODBUS_UNIT:
+                    options[CONF_MODBUS_UNIT] = unit
                 return self.async_create_entry(
                     title=f"Sungrow {model} (local)",
                     data={
@@ -306,7 +313,7 @@ class ModbusOnlyMixin(_SungrowFlowBase):
                         CONF_MODBUS_PORT: port,
                         CONF_MODBUS_ENCRYPTED: self._local_wizard_encrypted,
                     },
-                    options={CONF_SCAN_INTERVAL: DEFAULT_MODBUS_SCAN_INTERVAL},
+                    options=options,
                 )
             errors["base"] = "host_unreachable"
 
@@ -318,6 +325,7 @@ class ModbusOnlyMixin(_SungrowFlowBase):
                     vol.Optional(
                         CONF_MODBUS_PORT, default=self._local_wizard_port or DEFAULT_MODBUS_PORT
                     ): MODBUS_PORT_VALIDATOR,
+                    vol.Optional(CONF_MODBUS_UNIT, default=DEFAULT_MODBUS_UNIT): MODBUS_UNIT_VALIDATOR,
                     vol.Required(CONF_SERIAL, default=self._local_wizard_serial or ""): str,
                     vol.Required(CONF_MODEL, default=self._local_wizard_model or "Inverter"): str,
                 }
