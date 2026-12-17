@@ -234,13 +234,105 @@ def test_sg_rs_low_block_still_fits_after_arm_dsp_addition():
     """The SG-RS low block (4951..5035) stays comfortably under the 125-register cap (#333)."""
     from custom_components.sungrow.modbus_registers import SG_RS_INPUT_POINTS
 
-    blocks = block_partitions(SG_RS_INPUT_POINTS)
+    required = tuple(p for p in SG_RS_INPUT_POINTS if not p.optional)
+    blocks = block_partitions(required)
     # A single low block covers everything from the protocol_version u32 at 4951
-    # to the last SG-RS numeric point. It must fit under 125 registers so
+    # to the last required SG-RS point. It must fit under 125 registers so
     # pymodbus accepts it.
     assert len(blocks) == 1
     _, count = blocks[0]
     assert count <= 125
+
+
+def test_sg_rs_optional_meter_points_never_widen_the_required_block():
+    """Optional meter/load registers are read apart from the low block (#598).
+
+    An SG firmware that lacks one of them answers Illegal Data Address for the whole
+    request, so they must not share a read with the identity/yield/power points.
+    """
+    required = tuple(p for p in SG_RS_INPUT_POINTS if not p.optional)
+    required_blocks = block_partitions(required)
+    all_blocks = block_partitions(SG_RS_INPUT_POINTS)
+    assert required_blocks[0] in all_blocks
+    assert all_blocks == [required_blocks[0], (5082, 2), (5090, 2), (5215, 1)]
+
+
+def _sg_point(code: str) -> ModbusPoint:
+    return next(p for p in SG_RS_INPUT_POINTS if p.code == code)
+
+
+def test_sg_rs_meter_and_load_points_decode_signed_low_word_first():
+    """5082/5090 are s32 low-word-first; a negative reading (import) keeps its sign (#598)."""
+    meter = _sg_point("meter_active_power")
+    load = _sg_point("load_power")
+    assert (meter.address, meter.data_type) == (5082, "s32")
+    assert (load.address, load.data_type) == (5090, "s32")
+
+    # -1500 W = 0xFFFFFA24, low word first.
+    out = decode_registers((meter,), 5082, [0xFA24, 0xFFFF])
+    assert out["meter_active_power"]["value"] == -1500
+    assert out["meter_active_power"]["unit"] == "W"
+
+    out = decode_registers((load,), 5090, [0x0834, 0x0000])
+    assert out["load_power"]["value"] == 2100
+
+
+def test_sg_rs_export_power_is_decoded_as_16_bit_until_verified():
+    """5215 follows the reference's int16, not the reporter's s32 (#598)."""
+    export = _sg_point("export_power_raw")
+    assert (export.address, export.data_type) == (5215, "s16")
+
+    assert decode_registers((export,), 5215, [0xFF38])["export_power_raw"]["value"] == -200
+    # 0x7FFF is the not-available sentinel for a signed 16-bit register.
+    assert decode_registers((export,), 5215, [0x7FFF]) == {}
+
+
+def test_sg_rs_meter_points_are_optional_and_share_sh_codes():
+    """All three new SG points are optional and reuse the canonical hybrid codes."""
+    sh_codes = {p.code for p in SH_RT_INPUT_POINTS}
+    for code in ("meter_active_power", "load_power", "export_power_raw"):
+        assert _sg_point(code).optional is True
+        assert code in sh_codes
+    assert not any(p.optional for p in SH_RT_INPUT_POINTS)
+
+
+def test_sg_rs_without_a_meter_drops_zero_load_and_export():
+    """An SG with no meter answers 0 W; that must not surface as a real reading (#387)."""
+    payload = {
+        "total_active_power": _pt(3200, "W"),
+        "meter_active_power": _pt(0, "W"),
+        "load_power": _pt(0, "W"),
+        "export_power_raw": _pt(0, "W"),
+    }
+
+    out, meter_present = suppress_absent_meter_points(dict(payload))
+
+    assert meter_present is False
+    assert out == {"total_active_power": _pt(3200, "W")}
+
+
+def test_sg_rs_live_meter_power_proves_the_meter_is_fitted():
+    """Non-zero meter power is a positive presence signal, so load and export are kept (#598)."""
+    payload = {
+        "meter_active_power": _pt(-850, "W"),
+        "load_power": _pt(0, "W"),
+        "export_power_raw": _pt(850, "W"),
+    }
+
+    out, meter_present = suppress_absent_meter_points(dict(payload))
+
+    assert meter_present is True
+    assert out == payload
+
+
+def test_optional_points_merge_only_when_contiguous():
+    near = (
+        ModbusPoint(100, "a", "u16", 1, None),
+        ModbusPoint(200, "b", "u16", 1, None, optional=True),
+        ModbusPoint(201, "c", "u16", 1, None, optional=True),
+        ModbusPoint(203, "d", "u16", 1, None, optional=True),
+    )
+    assert block_partitions(near) == [(100, 1), (200, 2), (203, 1)]
 
 
 # ---------------------------------------------------------------------------
@@ -476,7 +568,7 @@ async def test_read_realtime_never_asks_pymodbus_for_more_than_the_cap(family):
 
 def test_sg_rs_low_block_decodes_a_realistic_frame():
     """A realistic SG-RS low-register frame decodes to sane, correctly-scaled values."""
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     regs = [0] * count
 
@@ -566,7 +658,7 @@ def _skip_family_detect(client: SungrowModbusClient) -> None:
 
 async def test_read_realtime_returns_decoded_points():
     """A successful read yields the decoded SG-RS points tagged source=modbus."""
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     regs = [0] * count
     regs[5035 - start] = 499  # grid frequency
@@ -585,7 +677,7 @@ async def test_read_realtime_returns_decoded_points():
 
 async def test_read_connects_when_not_connected():
     """The client connects before reading if the socket isn't up yet."""
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     cls, inner = _mock_client_cls([0] * count, connected=False)
     with patch("custom_components.sungrow.modbus.AsyncModbusTcpClient", cls):
@@ -646,7 +738,7 @@ async def test_last_error_in_diagnostics_has_no_host_or_port(host, failure, expe
 
 async def test_connect_failure_recreates_and_succeeds():
     """When the first connect() fails, a fresh client is opened and the read continues."""
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     regs = [0] * count
     regs[5035 - start] = 501
@@ -708,7 +800,7 @@ async def test_not_connected_error_reconnects_and_succeeds():
     """A mid-session 'Not connected' error recreates the client and retries once."""
     from pymodbus.exceptions import ConnectionException
 
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     regs = [0] * count
     regs[5035 - start] = 499
@@ -751,7 +843,7 @@ async def test_stale_connected_flag_still_reconnects_after_failure():
     """After a connection failure the next poll can open a fresh socket."""
     from pymodbus.exceptions import ConnectionException
 
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     regs = [0] * count
     regs[5035 - start] = 500
@@ -834,6 +926,42 @@ async def test_unsupported_address_block_is_skipped_but_other_blocks_return_data
     assert inner.read_input_registers.await_count == 2
 
 
+async def test_sg_rs_firmware_without_meter_registers_keeps_the_low_block():
+    """A firmware that rejects 5082/5090/5215 still returns every required point (#598).
+
+    The optional registers are read in their own requests, so Illegal Data Address on
+    them skips just those blocks instead of discarding the identity/yield/power block.
+    """
+
+    def side_effect(address, count, device_id):
+        result = MagicMock()
+        if address >= 5082:
+            result.isError.return_value = True
+            result.__str__ = lambda _s: "ExceptionResponse(dev_id=1, function_code=132, exception_code=2)"
+        else:
+            result.isError.return_value = False
+            regs = [0] * count
+            regs[5035 - address] = 499
+            result.registers = regs
+        return result
+
+    cls, inner = _mock_client_cls([])
+    inner.read_input_registers = AsyncMock(side_effect=side_effect)
+    with patch("custom_components.sungrow.modbus.AsyncModbusTcpClient", cls):
+        client = SungrowModbusClient("10.0.0.1")
+        _skip_family_detect(client)
+        client.model = "sg_rs"
+        data = await client.async_read_realtime()
+
+    assert data["grid_frequency"]["value"] == 49.9
+    assert {"meter_active_power", "load_power", "export_power_raw"}.isdisjoint(data)
+    assert client.modbus_diagnostics["skipped_blocks"] == [
+        {"start": 5082, "count": 2},
+        {"start": 5090, "count": 2},
+        {"start": 5215, "count": 1},
+    ]
+
+
 async def test_unknown_model_raises():
     """An unmapped model raises rather than silently returning nothing."""
     cls, _ = _mock_client_cls([])
@@ -846,7 +974,7 @@ async def test_unknown_model_raises():
 
 async def test_read_passes_configured_unit_as_device_id():
     """The configured unit id is forwarded to pymodbus as device_id."""
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     cls, inner = _mock_client_cls([0] * count)
     with patch("custom_components.sungrow.modbus.AsyncModbusTcpClient", cls):
@@ -860,7 +988,7 @@ async def test_read_passes_configured_unit_as_device_id():
 
 async def test_family_auto_detection_reads_device_type_code_and_switches_map():
     """On first read the client detects family from register 5000 and switches maps."""
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     regs = [0] * count
     regs[4999 - start] = 9732  # SG-RS device-type code
@@ -879,7 +1007,7 @@ async def test_family_auto_detection_reads_device_type_code_and_switches_map():
 
 async def test_family_auto_detection_falls_back_to_configured_model_for_unknown_code():
     """An unknown device-type code keeps the configured model."""
-    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000)
+    low_points = tuple(p for p in SG_RS_INPUT_POINTS if p.address < 6000 and not p.optional)
     start, count = block_bounds(low_points)
     regs = [0] * count
     regs[4999 - start] = 12345  # Unknown device-type code

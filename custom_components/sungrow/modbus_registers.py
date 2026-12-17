@@ -267,6 +267,13 @@ class ModbusPoint:
     sentinel for an absent channel (e.g. phase B/C voltage and MPPT3 on SG3.6RS).
     Do not set this on points where zero is a legitimate night-time reading with a
     live sibling channel (e.g. MPPT1 current at 0 A while voltage is non-zero).
+
+    ``optional`` marks a register that only some firmware implements. The inverter
+    answers a read that touches an unimplemented address with Illegal Data Address and
+    the whole request fails, so :func:`block_partitions` reads optional points in blocks
+    of their own, never merged with the required points or with each other across a
+    gap. An unsupported optional register then costs only itself, not the rest of the
+    low block.
     """
 
     address: int
@@ -277,6 +284,7 @@ class ModbusPoint:
     nan_value: int | None = None
     omit_zero: bool = False
     length: int = 0
+    optional: bool = False
 
     @property
     def register_count(self) -> int:
@@ -333,6 +341,18 @@ SG_RS_INPUT_POINTS: tuple[ModbusPoint, ...] = (
     ModbusPoint(5032, "reactive_power", "s32", 1, "W", nan_value=NAN_S32),
     ModbusPoint(5034, "power_factor", "s16", 0.001, None, nan_value=NAN_S16),
     ModbusPoint(5035, "grid_frequency", "u16", 0.1, "Hz"),
+    # Grid-meter / load registers on string inverters (#598). Reported working on an
+    # SG10RS + S100 meter over WiNet-S, and cross-checked against TCzerny's
+    # ha-modbus-manager ``sungrow_sg_dynamic.yaml`` (5082 / 5090 int32 word-swapped,
+    # 5215 int16). They reuse the SH hybrid codes so a dashboard survives a family
+    # change (#382). All are ``optional`` — not every SG firmware implements them — so
+    # an unsupported one skips only itself, and all are in ``METER_DEPENDENT_CODES`` so
+    # a zero from a model with no meter fitted is dropped rather than shown as 0 W.
+    ModbusPoint(5082, "meter_active_power", "s32", 1, "W", nan_value=NAN_S32, optional=True),
+    ModbusPoint(5090, "load_power", "s32", 1, "W", nan_value=NAN_S32, optional=True),
+    # UNVERIFIED width and sign: the reporter read 5215 as s32 but the reference has a
+    # single int16, so it is decoded as the narrower s16 until a readback confirms it.
+    ModbusPoint(5215, "export_power_raw", "s16", 1, "W", nan_value=NAN_S16, optional=True),
 )
 
 # Hybrid inverter (SH-RT / SH-RS) input registers — Modbus function 0x04.
@@ -1017,6 +1037,10 @@ def block_bounds(points: tuple[ModbusPoint, ...]) -> tuple[int, int]:
 MODBUS_MAX_READ_COUNT = 125
 DEFAULT_MAX_BLOCK_SIZE = 100
 
+# Optional (firmware-dependent) points are only merged when contiguous: reading the
+# registers between two of them risks an Illegal Data Address that would discard both.
+OPTIONAL_MAX_GAP = 0
+
 
 def block_partitions(
     points: tuple[ModbusPoint, ...],
@@ -1035,10 +1059,21 @@ def block_partitions(
     Reading one huge block from 4999 to 13045 would fail; this yields a handful
     of small reads instead. ``max_block_size`` is clamped to
     :data:`MODBUS_MAX_READ_COUNT` because pymodbus rejects anything larger.
+
+    Points flagged ``optional`` are partitioned separately with no gap tolerance (see
+    :data:`OPTIONAL_MAX_GAP`), so a register the firmware does not implement cannot take
+    the required points down with it.
     """
+    cap = min(max_block_size, MODBUS_MAX_READ_COUNT)
+    required = tuple(p for p in points if not p.optional)
+    optional = tuple(p for p in points if p.optional)
+    return sorted(_partition(required, max_gap, cap) + _partition(optional, OPTIONAL_MAX_GAP, cap))
+
+
+def _partition(points: tuple[ModbusPoint, ...], max_gap: int, cap: int) -> list[tuple[int, int]]:
+    """Group ``points`` into blocks no wider than ``cap`` with gaps of at most ``max_gap``."""
     if not points:
         return []
-    cap = min(max_block_size, MODBUS_MAX_READ_COUNT)
     sorted_points = sorted(points, key=lambda p: p.address)
     blocks: list[tuple[int, int]] = []
     block_start = sorted_points[0].address
