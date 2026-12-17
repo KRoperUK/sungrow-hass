@@ -367,6 +367,9 @@ _CUMULATIVE_ENERGY_POINT_IDS = frozenset(
         "total_battery_charge",
         "total_imported_energy",
         "total_exported_energy",
+        # Local Modbus — SBR/SBH battery lifetime charge/discharge totals (#334).
+        "sbr_total_battery_charge",
+        "sbr_total_battery_discharge",
     }
 )
 

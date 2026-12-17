@@ -77,6 +77,9 @@ _EXPECTED_LIFETIME_IDS = {
     "13134",
     "total_yield",
     "total_direct_energy_consumption",
+    # SBR/SBH battery lifetime charge/discharge totals (#334).
+    "sbr_total_battery_charge",
+    "sbr_total_battery_discharge",
 }
 _EXPECTED_DERIVED_CODES = {
     "daily_imported_energy",

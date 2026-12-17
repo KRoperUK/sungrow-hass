@@ -456,6 +456,67 @@ SH_RT_INPUT_POINTS: tuple[ModbusPoint, ...] = (
     ModbusPoint(13279, "battery_firmware_version", "string", 1, None, length=15),
 )
 
+# ---------------------------------------------------------------------------
+# SBR / SBH battery pack — separate Modbus device (#334)
+# ---------------------------------------------------------------------------
+# The SBRxxx / SBHxxx high-voltage battery stack answers on its OWN Modbus slave id
+# (conventionally 200), proxied by the WiNet-S over the same TCP connection as the
+# inverter — it is NOT part of the inverter's own register map. These are *input*
+# registers (function 0x04) in the 10740.. block, keyed by codes distinct from the
+# inverter's so the two devices never collide.
+#
+# Addresses are the on-the-wire value (documented − 1). Transcribed from
+# TCzerny/ha-modbus-manager ``sungrow_sbr_battery.yaml`` and cross-validated
+# register-for-register against the mkaiser SHx project's
+# ``additional_sensors/modbus_sungrow_SBR_battery.yaml`` (both MIT) — the two agree
+# on every address, width and scale below. Cell millivolt points are 0.1 mV/LSB, so
+# the scale to volts is 0.0001. **Unverified against live hardware** (#334): whether
+# the WiNet-S proxies slave 200 at all is firmware-dependent, so this map is read
+# best-effort and an unsupported block is skipped rather than failing the poll. The
+# per-module cell-voltage and module-serial arrays the references also carry are
+# intentionally omitted here (44+ diagnostic entities); this is the core pack telemetry.
+SBR_BATTERY_INPUT_POINTS: tuple[ModbusPoint, ...] = (
+    ModbusPoint(10740, "sbr_battery_voltage", "u16", 0.1, "V"),
+    ModbusPoint(10741, "sbr_battery_current", "s16", 0.1, "A"),
+    ModbusPoint(10742, "sbr_battery_temperature", "u16", 0.1, "°C"),
+    ModbusPoint(10743, "sbr_battery_soc", "u16", 0.1, "%"),
+    ModbusPoint(10744, "sbr_battery_soh", "u16", 1, "%"),
+    ModbusPoint(10745, "sbr_total_battery_charge", "u32", 0.1, "kWh"),
+    ModbusPoint(10747, "sbr_total_battery_discharge", "u32", 0.1, "kWh"),
+    ModbusPoint(10756, "sbr_max_cell_voltage", "u16", 0.0001, "V"),
+    ModbusPoint(10757, "sbr_max_cell_voltage_position", "u16", 1, None),
+    ModbusPoint(10758, "sbr_min_cell_voltage", "u16", 0.0001, "V"),
+    ModbusPoint(10759, "sbr_min_cell_voltage_position", "u16", 1, None),
+    ModbusPoint(10760, "sbr_max_module_temperature", "u16", 0.1, "°C"),
+    ModbusPoint(10761, "sbr_max_module_temperature_position", "u16", 1, None),
+    ModbusPoint(10762, "sbr_min_module_temperature", "u16", 0.1, "°C"),
+    ModbusPoint(10763, "sbr_min_module_temperature_position", "u16", 1, None),
+    ModbusPoint(10788, "sbr_dc_switch_state", "u16", 1, None),
+)
+
+# Human-readable names for the SBR points. These codes are not in the measure-point
+# catalog (the catalog is cloud/inverter points), so a name here is what gives the
+# entity a clean title instead of a title-cased code ("Sbr Battery Soc"). Resolved via
+# ``resolve_name(code, code, name)`` in the sensor platform.
+SBR_BATTERY_POINT_NAMES: dict[str, str] = {
+    "sbr_battery_voltage": "Battery Voltage",
+    "sbr_battery_current": "Battery Current",
+    "sbr_battery_temperature": "Battery Temperature",
+    "sbr_battery_soc": "Battery SOC",
+    "sbr_battery_soh": "Battery SOH",
+    "sbr_total_battery_charge": "Total Battery Charge",
+    "sbr_total_battery_discharge": "Total Battery Discharge",
+    "sbr_max_cell_voltage": "Max Cell Voltage",
+    "sbr_max_cell_voltage_position": "Max Cell Voltage Position",
+    "sbr_min_cell_voltage": "Min Cell Voltage",
+    "sbr_min_cell_voltage_position": "Min Cell Voltage Position",
+    "sbr_max_module_temperature": "Max Module Temperature",
+    "sbr_max_module_temperature_position": "Max Module Temperature Position",
+    "sbr_min_module_temperature": "Min Module Temperature",
+    "sbr_min_module_temperature_position": "Min Module Temperature Position",
+    "sbr_dc_switch_state": "DC Switch State",
+}
+
 # Register maps keyed by inverter family.
 # SG three-phase string inverters share the low-block layout with SG-RS (phase B/C
 # present when not NAN); hybrid SH-RS/RT share the expanded SH map (MIT mkaiser).

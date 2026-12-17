@@ -12,6 +12,7 @@ from custom_components.sungrow.modbus_registers import (
     DAILY_YIELD_DIAG_START,
     DEVICE_TYPE_CODE_TO_FAMILY,
     REGISTER_MAPS,
+    SBR_BATTERY_INPUT_POINTS,
     SG_RS_INPUT_POINTS,
     SH_RT_INPUT_POINTS,
     ModbusPoint,
@@ -1750,3 +1751,42 @@ async def test_plain_read_of_125_is_one_request():
 
     assert len(words) == 125
     assert reads == [(4999, 125)]
+
+
+# ---------------------------------------------------------------------------
+# SBR / SBH battery pack read at its own slave id (#334)
+# ---------------------------------------------------------------------------
+
+
+async def test_read_sbr_battery_decodes_at_given_unit():
+    """The SBR read decodes the 107xx block at the requested slave and names the points."""
+    start, count = block_bounds(SBR_BATTERY_INPUT_POINTS)
+    regs = [0] * count
+    regs[10743 - start] = 1000  # SOC 0.1% -> 100.0 %
+    regs[10740 - start] = 2010  # voltage 0.1 V -> 201.0 V
+    regs[10741 - start] = 0xFFF6  # current s16 -1.0 A (-10 * 0.1)
+    cls, inner = _mock_client_cls(regs)
+    with patch("custom_components.sungrow.modbus.AsyncModbusTcpClient", cls):
+        client = SungrowModbusClient("10.0.0.1", unit=1)
+        _skip_family_detect(client)
+        data = await client.async_read_sbr_battery(200)
+
+    # Read was addressed to the SBR slave, not the inverter unit.
+    assert inner.read_input_registers.await_args.kwargs["device_id"] == 200
+    assert data["sbr_battery_soc"]["value"] == 100.0
+    assert data["sbr_battery_voltage"]["value"] == 201.0
+    assert data["sbr_battery_current"]["value"] == -1.0
+    assert data["sbr_battery_soc"]["source"] == "modbus"
+    assert data["sbr_battery_soc"]["name"] == "Battery SOC"
+
+
+async def test_read_sbr_battery_skips_unsupported_block():
+    """An Illegal-Data-Address reply (dongle not proxying the slave) yields no points, not a crash."""
+    cls, inner = _mock_client_cls([], is_error=True)
+    inner.read_input_registers = AsyncMock(side_effect=SungrowModbusError("Illegal Data Address"))
+    with patch("custom_components.sungrow.modbus.AsyncModbusTcpClient", cls):
+        client = SungrowModbusClient("10.0.0.1", unit=1)
+        _skip_family_detect(client)
+        with patch("custom_components.sungrow.modbus._is_unsupported_address", return_value=True):
+            data = await client.async_read_sbr_battery(200)
+    assert data == {}

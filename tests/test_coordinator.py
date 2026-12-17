@@ -1197,6 +1197,53 @@ async def test_modbus_debug_daily_yield_gated(hass: HomeAssistant):
     assert coordinator.daily_yield_diagnostic == {"raw": {"5002": 1}}
 
 
+async def test_sbr_battery_merged_as_device_when_enabled(hass: HomeAssistant):
+    """With an SBR slave id set, the battery is read and merged as its own device (#334)."""
+    from custom_components.sungrow.const import CONF_MODBUS_SBR_UNIT
+
+    entry = _make_entry(
+        data={CONF_TRANSPORT: TRANSPORT_MODBUS_ONLY, CONF_MODBUS_HOST: "10.0.0.9"},
+        options={CONF_MODBUS_SBR_UNIT: 200},
+    )
+    coordinator = SungrowPlantCoordinator(hass, entry, None, "SN-SBR", "SG")
+    coordinator._modbus_client = MagicMock()
+    coordinator._modbus_client.async_read_sbr_battery = AsyncMock(
+        return_value={
+            "sbr_battery_soc": {"code": "sbr_battery_soc", "value": 72.6, "unit": "%", "source": "modbus"},
+            "sbr_total_battery_charge": {
+                "code": "sbr_total_battery_charge",
+                "value": 1530.0,
+                "unit": "kWh",
+                "source": "modbus",
+            },
+        }
+    )
+
+    await coordinator._async_refresh_sbr_battery()
+
+    coordinator._modbus_client.async_read_sbr_battery.assert_awaited_once_with(200)
+    assert coordinator.device_data["sbr_battery_200"]["sbr_battery_soc"]["value"] == 72.6
+    # The pack is registered as a device so the entity builder gives it its own device.
+    assert any(d.get("uuid") == "sbr_battery_200" for d in coordinator.devices)
+
+
+async def test_sbr_battery_skipped_when_unset(hass: HomeAssistant):
+    """No SBR read when no slave id is configured (the feature's opt-in) (#334)."""
+    from custom_components.sungrow.const import CONF_MODBUS_SBR_UNIT
+
+    entry = _make_entry(
+        data={CONF_TRANSPORT: TRANSPORT_MODBUS_ONLY, CONF_MODBUS_HOST: "10.0.0.9"},
+        options={CONF_MODBUS_SBR_UNIT: 0},
+    )
+    coordinator = SungrowPlantCoordinator(hass, entry, None, "SN-SBR2", "SG")
+    coordinator._modbus_client = MagicMock()
+    coordinator._modbus_client.async_read_sbr_battery = AsyncMock(return_value={})
+
+    await coordinator._async_refresh_sbr_battery()
+    coordinator._modbus_client.async_read_sbr_battery.assert_not_awaited()
+    assert coordinator.device_data == {}
+
+
 async def test_modbus_derives_daily_yield_from_total(hass: HomeAssistant):
     """When Modbus supplies total_yield, daily_yield is total − start-of-day baseline (#223)."""
     from datetime import date
