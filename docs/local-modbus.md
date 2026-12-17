@@ -267,6 +267,27 @@ omitted and the entities are absent, so use a **cloud** entry for grid figures
 ([#387](https://github.com/KRoperUK/sungrow-hass/issues/387) — check
 `modbus_diagnostics.meter_present` in the entry diagnostics).
 
+## Grid meter and load power on string inverters (SG-RS / SG-RT)
+
+String inverters with a meter fitted also read three optional input registers
+([#598](https://github.com/KRoperUK/sungrow-hass/issues/598)). They reuse the hybrid
+codes, so a dashboard keeps working if the inverter family changes.
+
+| Wire register | Code | Type | Status |
+| --- | --- | --- | --- |
+| 5082 (doc 5083) | `meter_active_power` | s32, low word first, W | Reported working on an SG10RS and cross-checked against TCzerny `sungrow_sg_dynamic.yaml` |
+| 5090 (doc 5091) | `load_power` | s32, low word first, W | Same |
+| 5215 (doc 5216) | `export_power_raw` | s16, W | **Unverified width and sign.** TCzerny has a single int16; the original report read it as s32 |
+
+These registers are read in requests of their own, so a firmware that does not implement
+one (the inverter answers *Illegal Data Address*) loses only that point. The skipped read
+is listed under `modbus_diagnostics.skipped_blocks` and is not an error. Like the hybrid
+meter points, a plain `0` is dropped when no meter is detected rather than shown as 0 W.
+
+Register 5217 from the same report ("meter power") is **not mapped**: it has no hybrid
+counterpart to share a code with and overlaps `meter_active_power`. If you can read 5215 and
+5217 while exporting and importing, the sign and width are what's needed to promote them.
+
 ## Daily battery charge/discharge (local)
 
 Some SH firmware doesn't reset the daily battery registers (`daily_battery_charge` /
