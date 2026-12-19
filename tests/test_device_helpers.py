@@ -1,7 +1,15 @@
 """Tests for device_helpers nesting helpers."""
 
+from homeassistant.helpers import device_registry as dr
+
+from custom_components.sungrow import device_helpers
 from custom_components.sungrow.const import DOMAIN
-from custom_components.sungrow.device_helpers import build_device_info, build_device_info_for
+from custom_components.sungrow.device_helpers import (
+    build_device_info,
+    build_device_info_for,
+    build_plant_device_info,
+    plant_device_fields,
+)
 
 
 def test_build_device_info_nests_under_parent_device_id():
@@ -29,6 +37,41 @@ def test_build_device_info_never_emits_deprecated_via_device():
     """The deprecated ``via_device`` identifier tuple must never be emitted (#407)."""
     info = build_device_info({"uuid": "inv-1"}, via_device_id="plant-device-1")
     assert "via_device" not in info
+
+
+class _NoKeyAssignment(dict):
+    """A DeviceInfo stand-in that fails if a field is set by key after creation."""
+
+    def __setitem__(self, key, value):
+        raise AssertionError(f"DeviceInfo[{key!r}] was set by key")
+
+
+def test_build_device_info_sets_optional_fields_at_construction(monkeypatch):
+    """Optional fields go to the constructor, not ``info[key] = value`` (#601).
+
+    Setting a ``DeviceInfo`` field by key is deprecated since Home Assistant 2026.12,
+    where device infos are dataclasses, and stops working in 2027.12.
+    """
+    monkeypatch.setattr(device_helpers, "DeviceInfo", _NoKeyAssignment)
+    info = build_device_info({"uuid": "inv-1"}, via_device_id="plant-device-1", configuration_url="http://10.0.0.5")
+    assert info["via_device_id"] == "plant-device-1"
+    assert info["configuration_url"] == "http://10.0.0.5"
+
+
+def test_plant_device_fields_match_plant_device_info():
+    """The plain fields used for registration describe the same plant device (#601)."""
+    fields = plant_device_fields("plant-1", "My Plant", "https://console.example")
+    assert type(fields) is dict
+    assert fields == {
+        "identifiers": {(DOMAIN, "plant-1")},
+        "name": "My Plant",
+        "manufacturer": "Sungrow",
+        "entry_type": dr.DeviceEntryType.SERVICE,
+        "configuration_url": "https://console.example",
+    }
+    info = build_plant_device_info("plant-1", "My Plant", "https://console.example")
+    for key, value in fields.items():
+        assert info[key] == value
 
 
 # ---------------------------------------------------------------------------
