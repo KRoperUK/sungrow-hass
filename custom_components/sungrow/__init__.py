@@ -50,6 +50,7 @@ from .coordinator import SungrowPlantCoordinator, describe_api_error, is_auth_er
 from .device_helpers import (
     _matches_device_type,
     find_related_cloud_plant_device_id,
+    plant_device_fields,
 )
 from .device_helpers import (
     build_device_info as build_device_info,
@@ -481,7 +482,7 @@ async def _async_setup_cloud_user(hass: HomeAssistant, entry: SungrowConfigEntry
     for coordinator in coordinators:
         plant_device = device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
-            **build_plant_device_info(coordinator.plant_id, coordinator.plant_name, console_url),
+            **plant_device_fields(coordinator.plant_id, coordinator.plant_name, console_url),
         )
         # Record the parent's registry id so entities nest under it via via_device_id.
         coordinator.via_device_id = plant_device.id
@@ -667,7 +668,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SungrowConfigEntry) -> b
     for coordinator in coordinators:
         plant_device = device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
-            **build_plant_device_info(coordinator.plant_id, coordinator.plant_name, console_url),
+            **plant_device_fields(coordinator.plant_id, coordinator.plant_name, console_url),
         )
         # Record the parent's registry id so entities nest under it via via_device_id.
         coordinator.via_device_id = plant_device.id
