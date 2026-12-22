@@ -110,8 +110,9 @@ def build_device_info(
     # Pass the optional fields to the constructor instead of setting them by key
     # afterwards: ``DeviceInfo`` is a dataclass since Home Assistant 2026.12 and
     # ``info["key"] = value`` is deprecated (removed in 2027.12, #601). Leaving a field
-    # out keeps it unset on both the dataclass and the older TypedDict.
-    optional: dict[str, Any] = {}
+    # out keeps it unset on both the dataclass and the older TypedDict. ``optional`` is a
+    # plain dict at runtime; the ``DeviceInfo`` annotation keeps mypy's TypedDict checks.
+    optional: DeviceInfo = {}
     if via_device_id is not None:
         optional["via_device_id"] = via_device_id
     if configuration_url:
@@ -163,12 +164,13 @@ def build_device_info_for(coordinator: DevicePlacementContext, device: dict[str,
     )
 
 
-def plant_device_fields(plant_id: str, plant_name: str, console_url: str) -> dict[str, Any]:
+def plant_device_fields(plant_id: str, plant_name: str, console_url: str) -> DeviceInfo:
     """Return the plant "service" device's fields as plain keyword arguments.
 
     Used to register the plant device with ``async_get_or_create(**fields)``. Unpacking a
-    ``DeviceInfo`` with ``**`` is deprecated since Home Assistant 2026.12 (device infos
-    are dataclasses), so setup unpacks this plain dict instead (#601).
+    ``DeviceInfo`` object with ``**`` is deprecated since Home Assistant 2026.12 (device
+    infos are dataclasses), so setup unpacks this plain dict instead (#601). It is typed
+    as ``DeviceInfo`` so mypy still checks the keys, but at runtime it is a plain dict.
     """
     return {
         "identifiers": {(DOMAIN, plant_id)},
