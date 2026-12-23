@@ -1,6 +1,10 @@
 # Pinned so a new harness release (which pins a new, possibly beta, homeassistant)
 # arrives as a reviewable Dependabot bump instead of breaking every PR's CI.
 pytest-homeassistant-custom-component==0.13.375
+# Match Home Assistant's package_constraints.txt: habluetooth 10 removed recover_adapter,
+# which the HA test plugin patches, so every test errors at setup without these pins.
+habluetooth==7.1.2
+bleak==3.0.2
 
 # Additional test utilities
 pytest-cov
