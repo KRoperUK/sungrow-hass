@@ -107,18 +107,24 @@ def build_device_info(
     which is why the old ``via_device=(domain, identifier)`` tuple is deprecated
     (removed in HA 2027.8) and this helper no longer emits it.
     """
-    info = DeviceInfo(
+    # Pass the optional fields to the constructor instead of setting them by key
+    # afterwards: ``DeviceInfo`` is a dataclass since Home Assistant 2026.12 and
+    # ``info["key"] = value`` is deprecated (removed in 2027.12, #601). Leaving a field
+    # out keeps it unset on both the dataclass and the older TypedDict. ``optional`` is a
+    # plain dict at runtime; the ``DeviceInfo`` annotation keeps mypy's TypedDict checks.
+    optional: DeviceInfo = {}
+    if via_device_id is not None:
+        optional["via_device_id"] = via_device_id
+    if configuration_url:
+        optional["configuration_url"] = configuration_url
+    return DeviceInfo(
         identifiers={(DOMAIN, str(device["uuid"]))},
         name=device.get("device_name") or device.get("device_model_name") or fallback_name,
         manufacturer=device.get("factory_name") or "Sungrow",
         model=device.get("device_model_code") or device.get("device_model_name"),
         serial_number=device.get("device_sn"),
+        **optional,
     )
-    if via_device_id is not None:
-        info["via_device_id"] = via_device_id
-    if configuration_url:
-        info["configuration_url"] = configuration_url
-    return info
 
 
 class DevicePlacementContext(Protocol):
@@ -158,6 +164,23 @@ def build_device_info_for(coordinator: DevicePlacementContext, device: dict[str,
     )
 
 
+def plant_device_fields(plant_id: str, plant_name: str, console_url: str) -> DeviceInfo:
+    """Return the plant "service" device's fields as plain keyword arguments.
+
+    Used to register the plant device with ``async_get_or_create(**fields)``. Unpacking a
+    ``DeviceInfo`` object with ``**`` is deprecated since Home Assistant 2026.12 (device
+    infos are dataclasses), so setup unpacks this plain dict instead (#601). It is typed
+    as ``DeviceInfo`` so mypy still checks the keys, but at runtime it is a plain dict.
+    """
+    return {
+        "identifiers": {(DOMAIN, plant_id)},
+        "name": plant_name,
+        "manufacturer": "Sungrow",
+        "entry_type": dr.DeviceEntryType.SERVICE,
+        "configuration_url": console_url,
+    }
+
+
 def build_plant_device_info(plant_id: str, plant_name: str, console_url: str) -> DeviceInfo:
     """Build the plant "service" DeviceInfo that anchors the per-device parent links.
 
@@ -165,13 +188,7 @@ def build_plant_device_info(plant_id: str, plant_name: str, console_url: str) ->
     not re-home onto a physical device (#158), so the plant device always exists as the
     parent even when every sensor moves onto an inverter/battery/meter.
     """
-    return DeviceInfo(
-        identifiers={(DOMAIN, plant_id)},
-        name=plant_name,
-        manufacturer="Sungrow",
-        entry_type=dr.DeviceEntryType.SERVICE,
-        configuration_url=console_url,
-    )
+    return DeviceInfo(**plant_device_fields(plant_id, plant_name, console_url))
 
 
 def find_related_cloud_plant_device_id(hass: HomeAssistant, serial: str) -> str | None:
