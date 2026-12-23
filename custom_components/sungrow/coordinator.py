@@ -36,6 +36,7 @@ from .const import (
     CONF_MODBUS_DEBUG_DAILY_YIELD,
     CONF_MODBUS_ENCRYPTED,
     CONF_MODBUS_HOST,
+    CONF_MODBUS_SBR_UNIT,
     CONF_MODBUS_UNIT,
     CONF_MODEL,
     CONF_SCAN_INTERVAL,
@@ -341,6 +342,8 @@ class SungrowPlantCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.devices: list[dict[str, Any]] = list(devices or [])
         self.extra_measure_points: dict[str, str] = dict(config_entry.options.get(CONF_EXTRA_MEASURE_POINTS, {}))
         self.enable_device_sensors: bool = bool(config_entry.options.get(CONF_ENABLE_DEVICE_SENSORS, False))
+        # Opt-in SBR/SBH battery slave id (#334): 0/absent -> do not read the battery.
+        self.sbr_unit: int = int(config_entry.options.get(CONF_MODBUS_SBR_UNIT, 0) or 0)
         # uuid -> { code: point } for per-device realtime (populated when enabled).
         self.device_data: dict[str, dict[str, Any]] = {}
         # One-shot latch for a failed per-device refresh (#439). Worth telling the user
@@ -603,8 +606,37 @@ class SungrowPlantCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         elapsed_seconds = None if previous_update is None else self._last_successful_update - previous_update
         self.modbus_diagnostics = dict(self._modbus_client.modbus_diagnostics)
         await self._async_capture_daily_yield_diagnostic()
+        await self._async_refresh_sbr_battery()
         data = normalize_energy_units(cast("dict[str, Any]", data))
         return await self._async_apply_derived_daily_values(data, elapsed_seconds=elapsed_seconds)
+
+    async def _async_refresh_sbr_battery(self) -> None:
+        """Read the SBR/SBH battery pack as its own device over local Modbus (#334).
+
+        Opt-in: only when an ``sbr_unit`` slave id is configured (0 = off, the default),
+        independent of ``enable_device_sensors``. The pack is a separate Modbus device, so it surfaces as its own HA
+        device via ``device_data`` (the same per-device path the cloud transports use).
+        Best-effort and non-fatal — a dongle that does not proxy the second slave, or a
+        transient read error, leaves the last-known battery readings in place rather than
+        failing the inverter poll.
+        """
+        if self._modbus_client is None or not self.sbr_unit:
+            return
+        try:
+            points = await self._modbus_client.async_read_sbr_battery(self.sbr_unit)
+        except (SungrowModbusError, TimeoutError) as err:
+            _LOGGER.debug("SBR battery read failed for %s: %s", self.plant_name, err)
+            return
+        if not points:
+            return
+        uuid = f"sbr_battery_{self.sbr_unit}"
+        # Register the pack in the device list once so the entity builder gives it a
+        # device, then publish its points under that uuid.
+        if not any(isinstance(d, dict) and d.get("uuid") == uuid for d in self.devices):
+            self.devices.append(
+                {"uuid": uuid, "device_type": 43, "device_name": "SBR Battery", "device_model_code": "SBR"}
+            )
+        self.device_data[uuid] = add_pack_health_points(normalize_energy_units(tag_source(points, "modbus")))
 
     async def _async_user_update(self) -> dict[str, Any]:
         """Poll a cloud user-account entry via the app/web API (#268/#269).

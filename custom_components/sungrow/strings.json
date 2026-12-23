@@ -190,11 +190,13 @@
           "scan_interval": "Polling interval (seconds)",
           "modbus_port": "Modbus TCP port",
           "modbus_unit": "Modbus unit / slave ID",
-          "modbus_debug_daily_yield": "Expose raw Modbus daily_yield register dump on the sensor (debug only)"
+          "modbus_debug_daily_yield": "Expose raw Modbus daily_yield register dump on the sensor (debug only)",
+          "modbus_sbr_unit": "SBR/SBH battery slave ID (0 = off)"
         },
         "data_description": {
           "modbus_port": "Leave at 502 for a WiNet-S dongle or the inverter's LAN port. Use another port only when connecting through a Modbus proxy (for example evcc's modbusproxy).",
-          "modbus_unit": "Leave at 1 unless your dongle only answers on another unit ID (some WiNet-S dongles answer only on 2). Range 1-247."
+          "modbus_unit": "Leave at 1 unless your dongle only answers on another unit ID (some WiNet-S dongles answer only on 2). Range 1-247.",
+          "modbus_sbr_unit": "Experimental. Reads an SBR/SBH battery as its own device. The battery is usually slave ID 200, but whether your WiNet-S passes it through is unverified, so leave at 0 unless you want to try it. Range 0-247."
         }
       }
     }

@@ -31,6 +31,12 @@ CONF_MODBUS_UNIT = "modbus_unit"
 # front instead of discovering it from a failed poll. Absent/False on plain dongles and
 # on every entry created before #574.
 CONF_MODBUS_ENCRYPTED = "modbus_encrypted"
+# Opt-in SBR/SBH battery pack over the same Modbus TCP connection (#334). The battery
+# answers at a *different* slave id than the inverter (typically 200), proxied by the
+# WiNet-S. Empty/0 -> do not read the battery (default), so no extra reads happen unless
+# the user opts in on a local (modbus_only) entry. 200 is the id TCzerny and mkaiser both
+# document; it is deliberately not pre-filled because the dongle proxying it is unverified.
+CONF_MODBUS_SBR_UNIT = "modbus_sbr_unit"
 # Opt-in: expose the raw Modbus register window on the daily_yield sensor as
 # ``daily_yield_diagnostic`` (large attribute; off by default to protect the recorder).
 CONF_MODBUS_DEBUG_DAILY_YIELD = "modbus_debug_daily_yield"

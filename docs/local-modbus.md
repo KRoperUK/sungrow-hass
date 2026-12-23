@@ -306,6 +306,39 @@ largest battery rating in the integration's model table) rather than the grid on
 family without the lifetime battery counters (the SG string inverters) simply has no
 derived battery entities.
 
+## SBR / SBH battery pack (experimental)
+
+An SBR or SBH high-voltage battery answers on its **own Modbus slave id**, separate from the
+inverter ([#334](https://github.com/KRoperUK/sungrow-hass/issues/334)). When you set the
+**SBR/SBH battery slave ID** in a local entry's options (the default `0` is off), the
+integration reads the pack through the same WiNet-S connection and shows it as its own
+device. The conventional slave id is `200`.
+
+| Wire register | Code | Type | Scale |
+| --- | --- | --- | --- |
+| 10740 | `sbr_battery_voltage` | u16 | 0.1 V |
+| 10741 | `sbr_battery_current` | s16 | 0.1 A |
+| 10742 | `sbr_battery_temperature` | u16 | 0.1 °C |
+| 10743 | `sbr_battery_soc` | u16 | 0.1 % |
+| 10744 | `sbr_battery_soh` | u16 | 1 % |
+| 10745 / 10747 | `sbr_total_battery_charge` / `sbr_total_battery_discharge` | u32 | 0.1 kWh |
+| 10756–10763 | max/min cell voltage and module temperature, plus their positions | u16 | 0.0001 V, 0.1 °C |
+| 10788 | `sbr_dc_switch_state` | u16 | 1 |
+
+The register map comes from TCzerny's `sungrow_sbr_battery.yaml` and mkaiser's
+`modbus_sungrow_SBR_battery.yaml` (both MIT). The two agree on every address, width and
+scale.
+
+**Not verified on hardware.** Whether a WiNet-S passes a second slave id through to the
+battery is firmware-dependent, and the alternative is the inverter's own LAN port. The read
+is best-effort: if the dongle answers *Illegal Data Address* (or the read fails) the battery
+simply produces no entities, and the inverter poll is unaffected. If you try it, please
+report the result on #334 with your dongle firmware version.
+
+The same slave id can be probed ad hoc with the `sungrow.read_registers` service by passing
+`unit`, which is the quickest way to find out whether your dongle proxies it before enabling
+the option.
+
 ## Local control (active power limit)
 
 On **SG string** local entries (validated on SG3.6RS), the integration can write
